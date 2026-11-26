@@ -630,7 +630,9 @@ def main():
     ap.add_argument("--assume", metavar="LITS", help="solve with these literals held true, e.g. '3 -7'; "
                     "if that is UNSAT, print the ones to blame")
     args = ap.parse_args()
-    if args.queens:
+    if args.queens is not None:
+        if args.queens < 1:
+            ap.error(f"--queens needs a board of 1 by 1 or more, not {args.queens}")
         nvars, clauses = queens(args.queens)
     elif args.sudoku:
         if len(args.sudoku) != 81 or set(args.sudoku) - set("0123456789."):

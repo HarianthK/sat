@@ -778,3 +778,13 @@ the first line and gave the misleading "a clause before the 'p cnf' line"; it
 is skipped. And a byte that is not UTF-8, say a Latin-1 accent in a comment,
 refused the whole file; such bytes now decode as a replacement character,
 which is harmless in a comment and still "not a literal" in a clause.
+
+## A board of 0 or fewer queens
+
+`--queens 0` was taken for no board at all, because the check was whether the
+option was truthy, so it answered "give a CNF file, --queens or --sudoku" when
+one had been given. `--queens -1` went the other way: the formula builder made
+one empty-range clause set over a single variable and printed
+"s SATISFIABLE" with `v -1 0`, a solution to no puzzle. Both now stop with
+"--queens needs a board of 1 by 1 or more". `test_sat.py` runs the command
+line with 0 and -1 and fails on the old code.

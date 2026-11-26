@@ -362,6 +362,10 @@ try:
     assert out.returncode == 20 and out.stdout.splitlines() == ["s UNSATISFIABLE"], out
     out = subprocess.run([sys.executable, sat.__file__, "t-bad.cnf"], capture_output=True, text=True)
     assert out.returncode == 1 and "past the 2 variables" in out.stderr and "Traceback" not in out.stderr, out
+    # A board of 0 used to be taken for no board at all, and -1 printed a "solution".
+    for n in ("0", "-1"):
+        out = subprocess.run([sys.executable, sat.__file__, "--queens", n], capture_output=True, text=True)
+        assert out.returncode == 2 and "1 by 1 or more" in out.stderr and not out.stdout, out
     # Compressed copies, named .cnf so only the first bytes can say how to unpack them.
     with open("t-unsat.cnf", "rb") as f:
         plain = f.read()
