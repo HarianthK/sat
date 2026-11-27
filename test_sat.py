@@ -366,6 +366,20 @@ try:
     for n in ("0", "-1"):
         out = subprocess.run([sys.executable, sat.__file__, "--queens", n], capture_output=True, text=True)
         assert out.returncode == 2 and "1 by 1 or more" in out.stderr and not out.stdout, out
+    # --count used to ignore --assume. Counted here by trying every assignment of 8 variables.
+    import itertools
+    pick = random.Random(11)
+    for _ in range(20):
+        cl = [[pick.choice((1, -1)) * pick.randint(1, 8) for _ in range(3)] for _ in range(12)]
+        held = sorted({pick.choice((1, -1)) * v for v in pick.sample(range(1, 9), 2)}, key=abs)
+        with open("t-count.cnf", "w") as f:
+            f.write(f"p cnf 8 {len(cl)}\n" + "".join(" ".join(map(str, c)) + " 0\n" for c in cl))
+        want = sum(all(any((l > 0) == bits[abs(l) - 1] for l in c) for c in cl + [[l] for l in held])
+                   for bits in itertools.product((False, True), repeat=8))
+        out = subprocess.run([sys.executable, sat.__file__, "t-count.cnf", "--count", "--assume", " ".join(map(str, held))],
+                             capture_output=True, text=True)
+        assert out.stdout.split() == ["c", "solutions", str(want)], (cl, held, out)
+    os.remove("t-count.cnf")
     # Compressed copies, named .cnf so only the first bytes can say how to unpack them.
     with open("t-unsat.cnf", "rb") as f:
         plain = f.read()

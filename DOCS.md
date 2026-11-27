@@ -788,3 +788,14 @@ one empty-range clause set over a single variable and printed
 "s SATISFIABLE" with `v -1 0`, a solution to no puzzle. Both now stop with
 "--queens needs a board of 1 by 1 or more". `test_sat.py` runs the command
 line with 0 and -1 and fails on the old code.
+
+## --count with --assume
+
+`--assume` was read after `--count` had already printed and returned, so
+`--count --assume 1` counted every solution, with or without variable 1, and
+said nothing. The literals are now read straight after the formula, and
+`--count` adds each one as a unit clause, which counts exactly the solutions
+where they hold. `--cnf`, `--verify` and `--check-proof` only read the formula,
+so they now refuse `--assume` instead of ignoring it too. `test_sat.py` counts
+20 random formulas of 8 variables under two held literals and compares each
+with a count of all 256 assignments; the old code fails on the first.

@@ -645,6 +645,19 @@ def main():
             sys.exit(f"sat: {args.file}: {e}")
     else:
         ap.error("give a CNF file, --queens or --sudoku")
+    assume = []
+    if args.assume:
+        try:
+            assume = [int(t) for t in args.assume.replace(",", " ").split()]
+        except ValueError:
+            ap.error(f"--assume takes literals like '3 -7', not {args.assume!r}")
+        if any(not 0 < abs(l) <= nvars for l in assume):
+            ap.error(f"--assume: every literal must be a variable from 1 to {nvars}, with or without a minus")
+        # Read before --count, which used to ignore it; the modes that only read the formula refuse it.
+        if args.cnf or args.verify or args.check_proof:
+            ap.error("--assume works when solving or with --count, not with --cnf, --verify or --check-proof")
+        if not args.count and (args.dpll or args.proof):
+            ap.error("--assume works with the CDCL solver alone, without --proof")
     if args.cnf:
         # The formula itself in DIMACS, so another solver can be given exactly the same problem.
         print(f"p cnf {nvars} {len(clauses)}")
@@ -671,20 +684,10 @@ def main():
         print("c proof verified")
         return
     if args.count:
-        print(f"c solutions {count_models(nvars, clauses)}")
+        print(f"c solutions {count_models(nvars, clauses + [[l] for l in assume])}")
         return
     if args.proof and args.dpll:
         ap.error("--proof needs the CDCL solver, not --dpll")
-    assume = []
-    if args.assume:
-        try:
-            assume = [int(t) for t in args.assume.replace(",", " ").split()]
-        except ValueError:
-            ap.error(f"--assume takes literals like '3 -7', not {args.assume!r}")
-        if any(not 0 < abs(l) <= nvars for l in assume):
-            ap.error(f"--assume: every literal must be a variable from 1 to {nvars}, with or without a minus")
-        if args.dpll or args.proof:
-            ap.error("--assume works with the CDCL solver alone, without --proof")
     proof = [] if args.proof else None
     model, stats = solve(nvars, clauses, "dpll" if args.dpll else "cdcl", keep=args.keep, minimize=not args.no_minimize,
                          proof=proof, elim=args.elim, assume=assume)
