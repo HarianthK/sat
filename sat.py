@@ -418,7 +418,12 @@ def count_models(nvars, clauses, limit=None):
 def verify(clauses, text):
     # Checks a solver's v lines against the formula: the first clause no literal satisfies, or None.
     # A variable the answer leaves out counts as unset, so it satisfies nothing.
-    true = {int(t) for line in text.splitlines() if line.startswith("v ") for t in line.split()[1:]} - {0}
+    lines = text.splitlines()
+    if "s UNSATISFIABLE" in (line.strip() for line in lines):
+        raise ValueError("the answer says UNSATISFIABLE, which a model cannot show; check its proof with --check-proof")
+    if not any(line.startswith("v ") or line.strip() == "v" for line in lines):
+        raise ValueError("the answer has no v lines, so there is no model to check")
+    true = {int(t) for line in lines if line.startswith("v ") for t in line.split()[1:]} - {0}
     if any(-lit in true for lit in true):
         raise ValueError("the answer sets a variable both ways")
     return next((c for c in clauses if not true.intersection(c)), None)

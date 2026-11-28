@@ -799,3 +799,13 @@ where they hold. `--cnf`, `--verify` and `--check-proof` only read the formula,
 so they now refuse `--assume` instead of ignoring it too. `test_sat.py` counts
 20 random formulas of 8 variables under two held literals and compares each
 with a count of all 256 assignments; the old code fails on the first.
+
+## --verify on an answer with no model
+
+`--verify` only checks a model, but it ran on anything. Given another
+solver's `s UNSATISFIABLE`, or an empty file, it found no true literals and
+reported the first clause as `unsatisfied clause: 1 2 0`, which reads as if
+the solver's model were wrong. Now an UNSAT claim says that a model cannot
+show it and points to `--check-proof`, and an answer with no `v` lines says
+there is no model to check. Both exit 1. The test runs both, plus a lone
+`s SATISFIABLE`; the old code names a clause for all three.

@@ -448,6 +448,11 @@ try:
     open("t-answer.txt", "w").write("s SATISFIABLE\nv 1 -1 3 0\n")
     out = subprocess.run([sys.executable, sat.__file__, "t-verify.cnf", "--verify", "t-answer.txt"], capture_output=True, text=True)
     assert out.returncode == 1 and "both ways" in out.stderr and "Traceback" not in out.stderr, out
+    # An UNSAT claim or an empty file has no model; naming a "broken" clause would mislead.
+    for text, words in (("s UNSATISFIABLE\n", "--check-proof"), ("", "no v lines"), ("s SATISFIABLE\n", "no v lines")):
+        open("t-answer.txt", "w").write(text)
+        out = subprocess.run([sys.executable, sat.__file__, "t-verify.cnf", "--verify", "t-answer.txt"], capture_output=True, text=True)
+        assert out.returncode == 1 and words in out.stderr and "unsatisfied clause" not in out.stderr, (text, out.stderr)
 finally:
     for name in ("t-verify.cnf", "t-answer.txt"):
         os.remove(name)
