@@ -526,6 +526,9 @@ try:
     open("t-proof.drat", "w").write("\n".join(lines[:-1]) + "\n")
     out = subprocess.run([sys.executable, sat.__file__, "t-proof.cnf", "--check-proof", "t-proof.drat"], capture_output=True, text=True)
     assert out.returncode == 1 and "never reaches" in out.stderr and "Traceback" not in out.stderr, out
+    # A proof file that cannot be written is one line, said before the search starts.
+    out = subprocess.run([sys.executable, sat.__file__, "t-proof.cnf", "--proof", "t-nodir/p.drat"], capture_output=True, text=True)
+    assert out.returncode == 1 and "t-nodir/p.drat" in out.stderr and "Traceback" not in out.stderr and not out.stdout, out
 finally:
     for name in ("t-proof.cnf", "t-proof.drat"):
         if os.path.exists(name):

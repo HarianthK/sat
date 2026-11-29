@@ -809,3 +809,12 @@ the solver's model were wrong. Now an UNSAT claim says that a model cannot
 show it and points to `--check-proof`, and an answer with no `v` lines says
 there is no model to check. Both exit 1. The test runs both, plus a lone
 `s SATISFIABLE`; the old code names a clause for all three.
+
+## A proof file that cannot be written
+
+`--proof FILE` opened its file only after the solver had finished, so a
+missing folder threw a traceback at the end of the search, and on a hard
+formula that is a long time to wait for nothing. The file is now opened
+before solving starts. A bad path prints `sat: FILE: reason` and exits 1
+without solving. The test asks for a proof in a folder that does not exist;
+the old code prints its answer and then the traceback.

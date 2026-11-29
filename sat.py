@@ -694,10 +694,15 @@ def main():
     if args.proof and args.dpll:
         ap.error("--proof needs the CDCL solver, not --dpll")
     proof = [] if args.proof else None
+    # Opened before solving, so a bad path is said at once, not after a long search.
+    try:
+        proof_file = open(args.proof, "w") if args.proof else None
+    except OSError as e:
+        sys.exit(f"sat: {args.proof}: {e}")
     model, stats = solve(nvars, clauses, "dpll" if args.dpll else "cdcl", keep=args.keep, minimize=not args.no_minimize,
                          proof=proof, elim=args.elim, assume=assume)
     if args.proof:
-        with open(args.proof, "w") as f:
+        with proof_file as f:
             f.write("".join(line + "\n" for line in proof))
     if args.stats:
         for key in ("eliminated", "decisions", "conflicts", "propagations", "learned", "minimized", "restarts", "deleted"):
