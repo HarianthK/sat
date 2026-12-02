@@ -74,6 +74,8 @@ why as a new clause, so it never walked into that one again.
   clauses between calls with `solver.add`. `--count` works that way: one
   solver, each solution forbidden as it is found, counts the 92 eight-queens
   solutions in 0.24s, against 6.9s with a new solver for each.
+- A time limit, `--timeout SECONDS`: when it runs out the answer is `s UNKNOWN`,
+  exit 0, as SAT competitions take it, and no `--proof` file is left behind.
 - Two encoders for fun: N-queens and Sudoku.
 
 ## How it compares
@@ -117,7 +119,7 @@ but took more conflicts on five of the ten and 46.9 seconds in all against
 
 ## Running it
 
-    python sat.py FILE.cnf [--stats] [--dpll] [--keep] [--no-minimize] [--elim] [--assume LITS] [--proof OUT]
+    python sat.py FILE.cnf [--stats] [--dpll] [--keep] [--no-minimize] [--elim] [--assume LITS] [--timeout S] [--proof OUT]
     python sat.py f.cnf.xz                        # gzip, xz and bzip2 files are unpacked as they are read
     python sat.py --queens N
     python sat.py --queens N --cnf > queens.cnf   # the formula itself, for any other solver
@@ -125,6 +127,7 @@ but took more conflicts on five of the ten and 46.9 seconds in all against
     python sat.py f.cnf --verify answer.txt      # check any solver's s and v lines against f.cnf
     python sat.py f.cnf --proof f.drat           # UNSAT, with a proof of it
     python sat.py f.cnf --check-proof f.drat     # check that proof: c proof verified
+    python sat.py f.cnf --timeout 60              # s UNKNOWN if it is not done in a minute
     python sat.py --queens 8 --assume "1 -2"     # with these literals true; if UNSAT, c core names the culprits
     python sat.py --sudoku 8..........36......7..9.2...5...7.......457.....1...3...1....68..85...1..9....4..
     python test_sat.py

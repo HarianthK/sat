@@ -6,6 +6,7 @@ import gzip
 import heapq
 import itertools
 import lzma
+import os
 import sys
 import time
 import zlib
@@ -293,7 +294,7 @@ class Solver:
                 seen.update(abs(q) for q in self.reason[v])
         return core
 
-    def solve(self, max_conflicts=None, assumptions=()):
+    def solve(self, max_conflicts=None, assumptions=(), deadline=None):
         # With assumptions, None with self.core set means UNSAT given them; core [] means UNSAT outright.
         self.core = []
         self.backtrack(0)  # so the same solver can be asked again with other assumptions
@@ -312,6 +313,8 @@ class Solver:
                     return None
                 if max_conflicts and stats["conflicts"] > max_conflicts:
                     raise RuntimeError(f"gave up after {max_conflicts} conflicts")
+                if deadline and time.perf_counter() > deadline:
+                    raise TimeoutError("ran out of time")  # checked per conflict, a few microseconds apart
                 learnt, back = self.analyze(conflict)
                 self.lbds.append(len({self.level[abs(l)] for l in learnt}))  # before the jump changes levels
                 self.backtrack(back)
@@ -561,7 +564,8 @@ def extend(model, removed):
 
 
 def solve(nvars, clauses, method="cdcl", max_conflicts=None, keep=False, minimize=True, proof=None, elim=False,
-          assume=()):
+          assume=(), timeout=None):
+    # With a timeout that runs out, the model is None and stats["timed_out"] is True: unknown, not UNSAT.
     start = time.perf_counter()
     removed = []
     if elim:
@@ -571,7 +575,10 @@ def solve(nvars, clauses, method="cdcl", max_conflicts=None, keep=False, minimiz
         model = dpll(nvars, clauses, stats)
     else:
         solver = Solver(nvars, clauses, reduce_first=None if keep else 2000, minimize=minimize, proof=proof)
-        model = solver.solve(max_conflicts, assume)
+        try:
+            model = solver.solve(max_conflicts, assume, timeout and start + timeout)
+        except TimeoutError:
+            model, solver.stats["timed_out"] = None, True
         stats = solver.stats
         stats["core"] = solver.core
     if model is not None and removed:
@@ -634,7 +641,12 @@ def main():
     ap.add_argument("--check-proof", metavar="FILE", help="check a DRUP proof that the formula has no solution")
     ap.add_argument("--assume", metavar="LITS", help="solve with these literals held true, e.g. '3 -7'; "
                     "if that is UNSAT, print the ones to blame")
+    ap.add_argument("--timeout", type=float, metavar="SECONDS", help="stop after this long and print s UNKNOWN")
     args = ap.parse_args()
+    if args.timeout is not None and not 0 < args.timeout < float("inf"):
+        ap.error(f"--timeout takes a number of seconds more than 0, not {args.timeout}")
+    if args.timeout and (args.dpll or args.count or args.cnf or args.verify or args.check_proof):
+        ap.error("--timeout works when solving with the CDCL solver")
     if args.queens is not None:
         if args.queens < 1:
             ap.error(f"--queens needs a board of 1 by 1 or more, not {args.queens}")
@@ -700,15 +712,22 @@ def main():
     except OSError as e:
         sys.exit(f"sat: {args.proof}: {e}")
     model, stats = solve(nvars, clauses, "dpll" if args.dpll else "cdcl", keep=args.keep, minimize=not args.no_minimize,
-                         proof=proof, elim=args.elim, assume=assume)
+                         proof=proof, elim=args.elim, assume=assume, timeout=args.timeout)
+    timed_out = stats.get("timed_out")
     if args.proof:
         with proof_file as f:
-            f.write("".join(line + "\n" for line in proof))
+            # A search cut short proves nothing, so no proof is left behind to be mistaken for one.
+            f.write("" if timed_out else "".join(line + "\n" for line in proof))
+        if timed_out:
+            os.remove(args.proof)
     if args.stats:
         for key in ("eliminated", "decisions", "conflicts", "propagations", "learned", "minimized", "restarts", "deleted"):
             if key in stats:
                 print(f"c {key} {stats[key]}")
         print(f"c time {stats['time']:.3f}s")
+    if timed_out:
+        print("s UNKNOWN")  # exit 0, as SAT competitions read it: neither 10 nor 20
+        return
     if model is None:
         print("s UNSATISFIABLE")
         if assume:

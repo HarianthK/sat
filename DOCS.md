@@ -818,3 +818,9 @@ formula that is a long time to wait for nothing. The file is now opened
 before solving starts. A bad path prints `sat: FILE: reason` and exits 1
 without solving. The test asks for a proof in a folder that does not exist;
 the old code prints its answer and then the traceback.
+
+## A time limit
+
+Every competition runs a solver under a time limit, and a solver that runs out says `s UNKNOWN` and exits 0, neither 10 nor 20. This one had no limit at all, so a hard formula ran until it was killed, and the kill left nothing a script could read. `--timeout SECONDS` sets a deadline that `Solver.solve` checks once per conflict, the same place `max_conflicts` is checked. Conflicts here come a few hundred microseconds apart, so it stops within a hair of the limit: 11 pigeons into 10 holes with `--timeout 1` reports 1.000s.
+
+Out of time is not UNSAT, so `solve` returns no model and sets `stats["timed_out"]`, and the command line prints `s UNKNOWN` before it would look at the model. A `--proof` file of a search cut short has no empty clause, so it proves nothing; it is removed rather than left where it could be checked and fail, or be taken for a proof. The test runs that pigeonhole formula with 0.3 seconds, checks the answer and that the proof is gone, and checks that 0, negatives, nan and inf are refused. Leaving the proof in place is caught.

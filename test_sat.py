@@ -700,6 +700,26 @@ solver.add([-lit for lit in first])
 assert solver.solve() not in (None, first)
 print(f"{solves} solves with clauses added between them agree with brute force")
 
+# --timeout: 11 pigeons into 10 holes takes minutes, so a short limit must stop it as unknown, not UNSAT.
+nvars, clauses = pigeonhole(11, 10)
+model, stats = sat.solve(nvars, clauses, timeout=0.3)
+assert model is None and stats["timed_out"] and stats["time"] < 1.5, stats
+model, stats = sat.solve(*sat.queens(8), timeout=30)
+assert model and "timed_out" not in stats
+with open("t-hole.cnf", "w") as f:
+    f.write(f"p cnf {nvars} {len(clauses)}" + chr(10) + "".join(" ".join(map(str, c)) + " 0" + chr(10) for c in clauses))
+try:
+    out = subprocess.run([sys.executable, sat.__file__, "t-hole.cnf", "--timeout", "0.3", "--proof", "t-hole.drat"],
+                         capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0 and out.stdout.split() == ["s", "UNKNOWN"], out
+    assert not os.path.exists("t-hole.drat"), "a proof of a search cut short was left behind"
+    for bad in ("0", "-1", "nan", "inf"):
+        out = subprocess.run([sys.executable, sat.__file__, "t-hole.cnf", "--timeout", bad], capture_output=True, text=True)
+        assert out.returncode == 2 and "--timeout" in out.stderr, (bad, out)
+finally:
+    os.remove("t-hole.cnf")
+print("--timeout stops a hard formula as s UNKNOWN, exit 0, with no proof left behind")
+
 assert Checked.removed > 0, "minimization never removed a literal"
 print(f"{Checked.rounds} reductions checked, {Checked.deleted} learned clauses deleted, every answer still right")
 print(f"{Checked.removed} literals minimized away, each removal recomputed from the trail")
