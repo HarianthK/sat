@@ -432,6 +432,39 @@ def verify(clauses, text):
     return next((c for c in clauses if not true.intersection(c)), None)
 
 
+def proof_text(data):
+    # Binary DRAT, which kissat and CaDiCaL write by default, as text; every binary clause ends in a 0 byte,
+    # which text never has. Each clause is a or d, then literals 2v or 2v+1 in 7-bit groups, low first.
+    if b"\0" not in data:
+        try:
+            return data.decode("ascii")
+        except UnicodeDecodeError:
+            raise ValueError("the proof is neither text nor binary DRAT") from None
+    lines, i = [], 0
+    while i < len(data):
+        tag, i = data[i], i + 1
+        if tag not in b"ad":
+            raise ValueError(f"byte {i - 1} of the binary proof is {tag:#04x}, not a or d")
+        lits = []
+        while True:
+            n = shift = 0
+            while True:
+                if i == len(data):
+                    raise ValueError("the binary proof ends inside a clause")
+                byte, i = data[i], i + 1
+                n |= (byte & 127) << shift
+                shift += 7
+                if byte < 128:
+                    break
+            if n == 0:
+                break
+            if n == 1:
+                raise ValueError(f"byte {i - 1} of the binary proof names variable 0")
+            lits.append(n >> 1 if n % 2 == 0 else -(n >> 1))
+        lines.append("d " * (tag == 100) + " ".join(map(str, lits + [0])))
+    return "\n".join(lines)
+
+
 def check_proof(clauses, text):
     # Forward DRUP checking: each added clause, once all its literals are made false, must let unit
     # propagation reach a conflict, and the proof must end in the empty clause. Returns None or why not.
@@ -692,8 +725,8 @@ def main():
         return
     if args.check_proof:
         try:
-            with open(args.check_proof) as f:
-                why = check_proof(clauses, f.read())
+            with open(args.check_proof, "rb") as f:
+                why = check_proof(clauses, proof_text(f.read()))
         except (OSError, ValueError) as e:
             sys.exit(f"sat: {args.check_proof}: {e}")
         if why:

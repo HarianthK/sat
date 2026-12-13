@@ -55,7 +55,8 @@ why as a new clause, so it never walked into that one again.
   clause in DRAT, the format SAT competitions require, ending in the empty
   clause. `--check-proof FILE` checks one against the formula by unit
   propagation alone, so "no solution" can be checked like `--verify` checks a
-  solution. It checks RUP steps only, which is all this solver writes; a
+  solution. It reads text or binary DRAT, the form kissat and CaDiCaL write
+  by default. It checks RUP steps only, which is all this solver writes; a
   proof from another solver that needs RAT is refused at that line.
 - Variable elimination before the search, `--elim`, as in SatELite: a variable
   goes when resolving every clause with it against every clause with its

@@ -515,6 +515,33 @@ for bad in ("1 2", "1 0 2 0", "d", "x 0"):
     except ValueError:
         pass
 
+
+
+def binary_drat(text):
+    out = bytearray()
+    for line in text.splitlines():
+        words = line.split()
+        out += b"d" if words[0] == "d" else b"a"
+        for lit in map(int, words[words[0] == "d":]):
+            n = 2 * abs(lit) + (lit < 0) if lit else 0
+            while n > 127:
+                out.append(n & 127 | 128)
+                n >>= 7
+            out.append(n)
+    return bytes(out)
+
+
+# The example in the DRAT format's own description, then a real proof both ways, and broken ones.
+assert sat.proof_text(bytes.fromhex("647f83800100")) == "d -63 -8193 0"
+assert sat.proof_text(binary_drat(real)) == real
+assert sat.proof_text(b"") == "" and sat.proof_text(b"1 0\nd 1 0\n0\n") == "1 0\nd 1 0\n0\n"
+for bad, words in ((b"x\x02\x00", "not a or d"), (b"a\x02\x00a\x82", "ends inside"), (b"\xff 0", "neither"), (b"a\x01\x00", "variable 0")):
+    try:
+        sat.proof_text(bad)
+        raise AssertionError(f"binary proof {bad!r} was accepted")
+    except ValueError as e:
+        assert words in str(e), e
+
 # The command line: --proof writes the file, --check-proof passes it, and a cut proof is refused.
 open("t-proof.cnf", "w").write(f"p cnf {nvars} {len(clauses)}\n" + "".join(" ".join(map(str, c)) + " 0\n" for c in clauses))
 try:
@@ -526,6 +553,13 @@ try:
     open("t-proof.drat", "w").write("\n".join(lines[:-1]) + "\n")
     out = subprocess.run([sys.executable, sat.__file__, "t-proof.cnf", "--check-proof", "t-proof.drat"], capture_output=True, text=True)
     assert out.returncode == 1 and "never reaches" in out.stderr and "Traceback" not in out.stderr, out
+    # The same proof in binary DRAT, as kissat and CaDiCaL write it, checks too.
+    open("t-proof.drat", "wb").write(binary_drat(real))
+    out = subprocess.run([sys.executable, sat.__file__, "t-proof.cnf", "--check-proof", "t-proof.drat"], capture_output=True, text=True)
+    assert out.returncode == 0 and out.stdout.strip() == "c proof verified", out
+    open("t-proof.drat", "wb").write(binary_drat(real)[:-1])
+    out = subprocess.run([sys.executable, sat.__file__, "t-proof.cnf", "--check-proof", "t-proof.drat"], capture_output=True, text=True)
+    assert out.returncode == 1 and "ends inside a clause" in out.stderr and "Traceback" not in out.stderr, out
     # A proof file that cannot be written is one line, said before the search starts.
     out = subprocess.run([sys.executable, sat.__file__, "t-proof.cnf", "--proof", "t-nodir/p.drat"], capture_output=True, text=True)
     assert out.returncode == 1 and "t-nodir/p.drat" in out.stderr and "Traceback" not in out.stderr and not out.stdout, out
