@@ -525,8 +525,11 @@ def check_proof(clauses, text):
             del db[i]
             units.discard(i)
             continue
-        if not conflicts([-l for l in lits]):
-            return f"line {number} does not follow by unit propagation: {line.strip()}"
+        # RAT, for a step that is not RUP: every resolvent on the clause's first literal must be RUP.
+        if not conflicts([-l for l in lits]) and not (lits and all(
+                conflicts([-l for l in dict.fromkeys(lits + [x for x in db[i] if x != -lits[0]])])
+                for i in occurs.get(-lits[0], ()) if i in db)):
+            return f"line {number} does not follow by unit propagation, nor is it RAT on its first literal: {line.strip()}"
         if not lits:
             return None
         insert(lits)

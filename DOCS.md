@@ -552,8 +552,8 @@ the solver gives up.
 Deletions go in too, as `d` lines, so a checker can drop the clause and keep
 its own work small. They cannot make a wrong proof right, only a right one
 wrong, if the solver deleted something a later step needed and still wrote
-that step. DRAT also allows RAT steps, which preprocessing needs; this solver
-has no preprocessing, so it never writes one.
+that step. DRAT also allows RAT steps, which some preprocessing needs; this solver
+never writes one, but the checker takes them (see "RAT steps" below).
 
 `check_proof` shares no code with the solver. It keeps clauses in a dictionary
 with plain occurrence lists, no watches, and propagates from scratch for every
@@ -830,3 +830,9 @@ Out of time is not UNSAT, so `solve` returns no model and sets `stats["timed_out
 `--check-proof` read text DRAT only, but kissat and CaDiCaL write binary DRAT unless told otherwise, so their proofs could not be checked here. In binary, each clause is the byte `a` or `d`, then each literal as an unsigned number, 2v for v and 2v+1 for -v, in 7-bit groups lowest first with the top bit set on all but the last, then a 0 byte. `proof_text` turns that into the text form and the checker runs unchanged. Every binary clause ends in a 0 byte and text never has one, so that byte is how the two are told apart, even for a binary proof whose first clause is a deletion and so starts with `d`.
 
 The test decodes the example from the format's own description, `d -63 -8193`, and a real pigeonhole proof encoded by an encoder in the test, and refuses a bad tag, a proof cut off inside a clause, variable 0 and bytes that are neither form. On the command line the binary proof is verified and a cut one is refused in one line. Swapping the signs and reading the file as text are each caught.
+
+## RAT steps
+
+The checker refused any step that unit propagation could not prove, so a proof from a solver whose preprocessing writes RAT steps failed at that line. A clause C is RAT on its first literal p when, for every clause D in the database holding -p, the resolvent C plus D without -p follows by unit propagation. Adding such a clause can lose solutions but never all of them, so a proof of "no solution" stays sound. The pivot is the first literal as written, which is what drat-trim takes too. RUP is tried first, since it is cheaper and covers nearly every step; RAT is only tried when it fails, and the empty clause has no first literal, so it must be RUP.
+
+The test uses the example from drat-trim's README, whose first step `-1 0` is RAT but not RUP, adds a clause on a new variable that is RAT only when that variable comes first, and keeps a clause that is neither refused. Taking every non-RUP clause, and pivoting on the last literal instead of the first, are each caught.

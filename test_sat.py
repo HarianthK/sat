@@ -508,6 +508,14 @@ assert "unit propagation" in sat.check_proof([[1], [-1, 2], [-2]], "d -1 2 0\n0"
 assert "not there" in sat.check_proof(xor, "d 1 3 0\n0"), "deleting a clause that is not in the formula"
 assert sat.check_proof(xor + [[1, 2, 3]], "d 3 2 1 0\n1 0\n0") is None, "deletion must not depend on literal order"
 assert "not there" in sat.check_proof(xor + [[1, 2, 3]], "d 3 2 1 0\nd 1 2 3 0\n0"), "one clause deleted twice"
+
+# RAT steps, as other solvers' preprocessing writes them. drat-trim's own example opens with -1, which
+# is not RUP; each resolvent on -1 is. A new variable may be added freely, but only as the first literal.
+four = [[1, 2, -3], [-1, -2, 3], [2, 3, -4], [-2, -3, 4], [1, 3, 4], [-1, -3, -4], [-1, 2, 4], [1, -2, -4]]
+assert sat.check_proof(four, "-1 0\nd -1 -2 3 0\nd -1 -3 -4 0\nd -1 2 4 0\n2 0\n0") is None, "drat-trim's RAT example"
+assert sat.check_proof([[1, 2], [-1, 2]], "3 -2 0") == "the proof never reaches the empty clause", "a RAT clause on a new variable"
+assert "nor is it RAT" in sat.check_proof([[1, 2], [-1, 2]], "-2 3 0"), "RAT on a literal other than the first"
+assert "nor is it RAT" in sat.check_proof([[1, 2], [-1, 2]], "-2 0"), "a clause that is neither RUP nor RAT"
 for bad in ("1 2", "1 0 2 0", "d", "x 0"):
     try:
         sat.check_proof(xor, bad)

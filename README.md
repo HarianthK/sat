@@ -56,8 +56,9 @@ why as a new clause, so it never walked into that one again.
   clause. `--check-proof FILE` checks one against the formula by unit
   propagation alone, so "no solution" can be checked like `--verify` checks a
   solution. It reads text or binary DRAT, the form kissat and CaDiCaL write
-  by default. It checks RUP steps only, which is all this solver writes; a
-  proof from another solver that needs RAT is refused at that line.
+  by default. It checks RAT steps too, which other solvers' preprocessing
+  writes: a clause that does not follow by propagation is taken if every
+  clause it resolves with on its first literal does.
 - Variable elimination before the search, `--elim`, as in SatELite: a variable
   goes when resolving every clause with it against every clause with its
   negation gives no more clauses than it removes. The eliminated variables
