@@ -587,7 +587,7 @@ and the deletion tables before minimization existed. I have not rerun them;
 pigeonhole 8 into 7, for one, took 3,654 conflicts, then 3,829 with deletion,
 and now 3,271 with minimization too. The minimization is MiniSat's recursive
 one; Glucose's extra pass with binary clauses is not here. There is no LBD
-update when a clause is used again. The one preprocessing step is variable
+update when a clause is used again; it was tried and measured, below. The one preprocessing step is variable
 elimination, below; subsumption and the rest of SatELite are not here.
 
 ## Variable elimination, which did not pay
@@ -836,3 +836,21 @@ The test decodes the example from the format's own description, `d -63 -8193`, a
 The checker refused any step that unit propagation could not prove, so a proof from a solver whose preprocessing writes RAT steps failed at that line. A clause C is RAT on its first literal p when, for every clause D in the database holding -p, the resolvent C plus D without -p follows by unit propagation. Adding such a clause can lose solutions but never all of them, so a proof of "no solution" stays sound. The pivot is the first literal as written, which is what drat-trim takes too. RUP is tried first, since it is cheaper and covers nearly every step; RAT is only tried when it fails, and the empty clause has no first literal, so it must be RUP.
 
 The test uses the example from drat-trim's README, whose first step `-1 0` is RAT but not RUP, adds a clause on a new variable that is RAT only when that variable comes first, and keeps a clause that is neither refused. Taking every non-RUP clause, and pivoting on the last literal instead of the first, are each caught.
+
+## Updating LBD on reuse, which did not pay
+
+Glucose recounts a learned clause's LBD each time conflict analysis uses it as a reason, and keeps the new count when it is lower, so a clause that has become more useful since it was learned is less likely to be deleted. I tried it on 2026-12-18: at the start of each step of the walk back from a conflict, a learned clause above LBD 2 gets its levels counted again. The LBDs moved from a list beside `learnts` to a dict keyed by the clause, so a reason can be looked up. The test harness checked every lowered value independently, by counting levels off the trail, and over the suite 103,349 LBDs were lowered, each one right.
+
+It did not pay. Measured against the version without it in one Python process, alternating, median of three runs, on the first three random 3-SAT formulas of 175 and of 200 variables from `random.Random(1)` (4.26 clauses per variable) and pigeonhole 8 into 7:
+
+| instance | answer | conflicts, without | conflicts, with | time, without | time, with |
+| --- | --- | --- | --- | --- | --- |
+| random 175 #0 | UNSAT | 4,495 | 4,862 | 2.07s | 2.36s |
+| random 175 #1 | SAT | 697 | 697 | 0.20s | 0.24s |
+| random 175 #2 | UNSAT | 6,821 | 6,914 | 3.21s | 3.26s |
+| random 200 #0 | SAT | 15,653 | 14,448 | 9.27s | 8.51s |
+| random 200 #1 | SAT | 8,044 | 11,211 | 5.14s | 7.95s |
+| random 200 #2 | UNSAT | 19,395 | 19,931 | 12.70s | 13.51s |
+| pigeonhole 8 into 7 | UNSAT | 3,271 | 3,206 | 1.56s | 1.63s |
+
+It was faster on one formula and slower on six, by up to 55% on the second 200-variable one. Conflicts went up on four and down on two. Even where the count fell, as on pigeonhole, the recount cost more than it saved, since every reason now pays a dict lookup and a learned one a set of its levels. These formulas are small and random, and Glucose's gain was reported on industrial ones whose clauses keep their structure; formulas like those are not in this test set, so this says only that it does not help here. The change was not kept.
