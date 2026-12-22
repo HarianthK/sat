@@ -854,3 +854,7 @@ It did not pay. Measured against the version without it in one Python process, a
 | pigeonhole 8 into 7 | UNSAT | 3,271 | 3,206 | 1.56s | 1.63s |
 
 It was faster on one formula and slower on six, by up to 55% on the second 200-variable one. Conflicts went up on four and down on two. Even where the count fell, as on pigeonhole, the recount cost more than it saved, since every reason now pays a dict lookup and a learned one a set of its levels. These formulas are small and random, and Glucose's gain was reported on industrial ones whose clauses keep their structure; formulas like those are not in this test set, so this says only that it does not help here. The change was not kept.
+
+## Reading the formula from a pipe
+
+`sat.py -` reads standard input through the same unpacking as a file, so `zcat big.cnf.gz | python sat.py -` and a generator piped straight in both work. Before, `-` was looked up as a file called `-` and failed. The test feeds one formula plain, gzipped, xz'd and bzip2'd, checks each model against the clauses, then an UNSAT formula and a bad one for the one-line error. Making `-` an ordinary file name again fails the first run, which is the only breakage it needs to catch.

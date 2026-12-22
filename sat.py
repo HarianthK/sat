@@ -56,8 +56,11 @@ def parse_dimacs(text):
 
 def read_cnf(path):
     """The file's text, unpacked first if it is gzip, xz or bzip2, told apart by its first bytes."""
-    with open(path, "rb") as f:
-        data = f.read()
+    if path == "-":
+        data = sys.stdin.buffer.read()
+    else:
+        with open(path, "rb") as f:
+            data = f.read()
     for magic, codec in ((b"\x1f\x8b", gzip), (b"\xfd7zXZ\x00", lzma), (b"BZh", bz2)):
         if data.startswith(magic):
             data = codec.decompress(data)

@@ -123,6 +123,7 @@ but took more conflicts on five of the ten and 46.9 seconds in all against
 
     python sat.py FILE.cnf [--stats] [--dpll] [--keep] [--no-minimize] [--elim] [--assume LITS] [--timeout S] [--proof OUT]
     python sat.py f.cnf.xz                        # gzip, xz and bzip2 files are unpacked as they are read
+    zcat f.cnf.gz | python sat.py -               # - reads the formula from standard input, packed or not
     python sat.py --queens N
     python sat.py --queens N --cnf > queens.cnf   # the formula itself, for any other solver
     python sat.py --queens 8 --count              # every solution: c solutions 92

@@ -762,6 +762,22 @@ finally:
     os.remove("t-hole.cnf")
 print("--timeout stops a hard formula as s UNKNOWN, exit 0, with no proof left behind")
 
+# "-" reads the formula from standard input, packed or not, as every pipe-friendly tool does.
+text = "p cnf 3 4" + chr(10) + "1 2 0" + chr(10) + "-1 3 0" + chr(10) + "-2 -3 0" + chr(10) + "-1 -2 0" + chr(10)
+for codec in (None, gzip, lzma, bz2):
+    raw = text.encode() if codec is None else codec.compress(text.encode())
+    out = subprocess.run([sys.executable, sat.__file__, "-"], input=raw, capture_output=True)
+    lines = out.stdout.decode().splitlines()
+    assert out.returncode == 10 and lines[0] == "s SATISFIABLE", (codec, out)
+    model = [int(x) for x in lines[1].split()[1:-1]]
+    assert all(any(lit in model for lit in c) for c in ([1, 2], [-1, 3], [-2, -3], [-1, -2])), model
+out = subprocess.run([sys.executable, sat.__file__, "-"], input=b"p cnf 1 2" + bytes([10]) + b"1 0" + bytes([10]) + b"-1 0" + bytes([10]), capture_output=True)
+assert out.returncode == 20 and out.stdout.split() == [b"s", b"UNSATISFIABLE"], out
+out = subprocess.run([sys.executable, sat.__file__, "-"], input=b"nonsense", capture_output=True)
+err = out.stderr.decode()
+assert out.returncode == 1 and err.startswith("sat: -:") and "Traceback" not in err, out
+print("a dash reads the formula from standard input, plain or packed")
+
 assert Checked.removed > 0, "minimization never removed a literal"
 print(f"{Checked.rounds} reductions checked, {Checked.deleted} learned clauses deleted, every answer still right")
 print(f"{Checked.removed} literals minimized away, each removal recomputed from the trail")
