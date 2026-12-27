@@ -127,7 +127,7 @@ but took more conflicts on five of the ten and 46.9 seconds in all against
     python sat.py --queens N
     python sat.py --queens N --cnf > queens.cnf   # the formula itself, for any other solver
     python sat.py --queens 8 --count              # every solution: c solutions 92
-    python sat.py f.cnf --verify answer.txt      # check any solver's s and v lines against f.cnf
+    python sat.py f.cnf --verify answer.txt      # check any solver's s and v lines against f.cnf; refuses an answer for a bigger formula
     python sat.py f.cnf --proof f.drat           # UNSAT, with a proof of it
     python sat.py f.cnf --check-proof f.drat     # check that proof: c proof verified
     python sat.py f.cnf --timeout 60              # s UNKNOWN if it is not done in a minute

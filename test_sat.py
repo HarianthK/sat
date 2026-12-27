@@ -453,6 +453,14 @@ try:
         open("t-answer.txt", "w").write(text)
         out = subprocess.run([sys.executable, sat.__file__, "t-verify.cnf", "--verify", "t-answer.txt"], capture_output=True, text=True)
         assert out.returncode == 1 and words in out.stderr and "unsatisfied clause" not in out.stderr, (text, out.stderr)
+    # An answer written for a bigger formula (variable 3 against a 2 variable formula) is refused, not passed.
+    open("t-answer.txt", "w").write("s SATISFIABLE\nv 1 -2 3 0\n")
+    open("t-verify.cnf", "w").write("p cnf 2 1\n1 2 0\n")
+    out = subprocess.run([sys.executable, sat.__file__, "t-verify.cnf", "--verify", "t-answer.txt"], capture_output=True, text=True)
+    assert out.returncode == 1 and "variable 3, but the formula has only 2" in out.stderr, out
+    open("t-answer.txt", "w").write("s SATISFIABLE\nv 1 x 0\n")
+    out = subprocess.run([sys.executable, sat.__file__, "t-verify.cnf", "--verify", "t-answer.txt"], capture_output=True, text=True)
+    assert out.returncode == 1 and "'x'" in out.stderr and "not a literal" in out.stderr and "invalid literal" not in out.stderr, out
 finally:
     for name in ("t-verify.cnf", "t-answer.txt"):
         os.remove(name)

@@ -858,3 +858,7 @@ It was faster on one formula and slower on six, by up to 55% on the second 200-v
 ## Reading the formula from a pipe
 
 `sat.py -` reads standard input through the same unpacking as a file, so `zcat big.cnf.gz | python sat.py -` and a generator piped straight in both work. Before, `-` was looked up as a file called `-` and failed. The test feeds one formula plain, gzipped, xz'd and bzip2'd, checks each model against the clauses, then an UNSAT formula and a bad one for the one-line error. Making `-` an ordinary file name again fails the first run, which is the only breakage it needs to catch.
+
+## --verify and an answer for another formula
+
+`--verify` took any integers on a `v` line, so an answer file written for a bigger formula passed as long as the clauses it did know were satisfied, and a stray word on a `v` line gave Python's own `invalid literal for int()` message. Now a literal past the formula's declared variables is refused with `the answer sets variable 3, but the formula has only 2`, and a token that is not a number is named as `'x'`, which is not a literal. The test writes both answers against a two variable formula. Two breakages turn it red: dropping the variable check lets the answer through with `c verified`, and dropping the friendly message lets Python's text show.

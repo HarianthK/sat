@@ -421,7 +421,7 @@ def count_models(nvars, clauses, limit=None):
     return found
 
 
-def verify(clauses, text):
+def verify(clauses, text, nvars=None):
     # Checks a solver's v lines against the formula: the first clause no literal satisfies, or None.
     # A variable the answer leaves out counts as unset, so it satisfies nothing.
     lines = text.splitlines()
@@ -429,7 +429,13 @@ def verify(clauses, text):
         raise ValueError("the answer says UNSATISFIABLE, which a model cannot show; check its proof with --check-proof")
     if not any(line.startswith("v ") or line.strip() == "v" for line in lines):
         raise ValueError("the answer has no v lines, so there is no model to check")
-    true = {int(t) for line in lines if line.startswith("v ") for t in line.split()[1:]} - {0}
+    try:
+        true = {int(t) for line in lines if line.startswith("v ") for t in line.split()[1:]} - {0}
+    except ValueError as e:
+        raise ValueError(f"a v line holds {str(e).split(': ')[-1]}, which is not a literal") from None
+    # A variable past the formula's own means the answer is for another formula.
+    if nvars is not None and (far := next((l for l in sorted(true, key=abs) if abs(l) > nvars), None)):
+        raise ValueError(f"the answer sets variable {abs(far)}, but the formula has only {nvars}")
     if any(-lit in true for lit in true):
         raise ValueError("the answer sets a variable both ways")
     return next((c for c in clauses if not true.intersection(c)), None)
@@ -722,7 +728,7 @@ def main():
     if args.verify:
         try:
             with open(args.verify) as f:
-                broken = verify(clauses, f.read())
+                broken = verify(clauses, f.read(), nvars)
         except (OSError, ValueError) as e:
             sys.exit(f"sat: {args.verify}: {e}")
         if broken is not None:
