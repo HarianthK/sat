@@ -862,3 +862,9 @@ It was faster on one formula and slower on six, by up to 55% on the second 200-v
 ## --verify and an answer for another formula
 
 `--verify` took any integers on a `v` line, so an answer file written for a bigger formula passed as long as the clauses it did know were satisfied, and a stray word on a `v` line gave Python's own `invalid literal for int()` message. Now a literal past the formula's declared variables is refused with `the answer sets variable 3, but the formula has only 2`, and a token that is not a number is named as `'x'`, which is not a literal. The test writes both answers against a two variable formula. Two breakages turn it red: dropping the variable check lets the answer through with `c verified`, and dropping the friendly message lets Python's text show.
+
+## A reader that quits early
+
+`python sat.py --queens 14 --cnf | head -1` printed the first line and then a BrokenPipeError traceback, because head closes the pipe while the rest of the formula is still being written. The same happened to a long `v` line printed into a closed pipe. The entry point now catches it, points standard output at the null device so the flush at exit has nothing to complain about, and exits 141, the status a shell reports for a process killed by SIGPIPE.
+
+The test starts the real solver on a 4,200 clause formula, far more than a pipe holds, reads one line, closes the pipe and demands an empty stderr and status 141. Not catching the error and exiting 0 instead of 141 each fail it. Removing the redirect to the null device is not caught: the error is raised inside the write, so nothing is left to flush on this path, and the redirect stays as the safeguard Python's documentation recommends.

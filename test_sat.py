@@ -786,6 +786,17 @@ err = out.stderr.decode()
 assert out.returncode == 1 and err.startswith("sat: -:") and "Traceback" not in err, out
 print("a dash reads the formula from standard input, plain or packed")
 
+# A reader that quits early, as head does, ends the output quietly. The formula is far bigger than a pipe holds.
+for flags in (["--queens", "14", "--cnf"],):
+    proc = subprocess.Popen([sys.executable, sat.__file__] + flags, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    first = proc.stdout.readline()
+    proc.stdout.close()
+    err = proc.stderr.read().decode()
+    proc.wait(timeout=60)
+    assert first.startswith(b"p cnf 196 "), first
+    assert err == "" and proc.returncode == 141, (flags, proc.returncode, err)
+print("output closed early by the reader ends without a traceback")
+
 assert Checked.removed > 0, "minimization never removed a literal"
 print(f"{Checked.rounds} reductions checked, {Checked.deleted} learned clauses deleted, every answer still right")
 print(f"{Checked.removed} literals minimized away, each removal recomputed from the trail")
